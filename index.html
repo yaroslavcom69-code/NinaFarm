@@ -2,7 +2,8 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <title>Иван Канонав — Охранник Фермы Нины</title>
   <style>
     * {
@@ -17,17 +18,22 @@
       padding: 0;
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
-      background: #4ca338;
+      position: fixed;
+      inset: 0;
+      background: #3b8726;
       font-family: "Trebuchet MS", "Segoe UI", "Inter", system-ui, sans-serif;
+      overscroll-behavior: none;
     }
 
     #game-wrap {
-      position: relative;
+      position: fixed;
+      inset: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: linear-gradient(180deg, #5ec9f8 0%, #a9e6ff 42%, #7cc942 42.5%, #489c30 100%);
+      background: linear-gradient(180deg, #5ec9f8 0%, #a9e6ff 42%, #7cc942 42.5%, #3b8726 100%);
     }
 
     canvas#game-canvas {
@@ -155,7 +161,7 @@
     /* Bottom bar for rage meter & quick hint */
     #bottom-hud {
       position: absolute;
-      bottom: 10px;
+      bottom: max(10px, env(safe-area-inset-bottom));
       left: 10px;
       right: 10px;
       display: flex;
@@ -966,10 +972,26 @@
       }
 
       // Resize & layout holes responsively
+      function getViewportSize() {
+        const tg = window.Telegram && window.Telegram.WebApp;
+        const w = window.innerWidth || document.documentElement.clientWidth || 390;
+        let h = window.innerHeight || document.documentElement.clientHeight || 700;
+        if (window.visualViewport && window.visualViewport.height > 0) {
+          h = Math.max(h, Math.round(window.visualViewport.height));
+        }
+        if (tg && tg.viewportStableHeight && tg.viewportStableHeight > 0) {
+          h = Math.max(h, Math.round(tg.viewportStableHeight));
+        }
+        return { w, h };
+      }
+
       function resize() {
         dpr = Math.min(window.devicePixelRatio || 1, 2);
-        width = canvas.clientWidth = window.innerWidth;
-        height = canvas.clientHeight = window.innerHeight;
+        const vp = getViewportSize();
+        width = vp.w;
+        height = vp.h;
+        canvas.style.width = width + "px";
+        canvas.style.height = height + "px";
         canvas.width = Math.floor(width * dpr);
         canvas.height = Math.floor(height * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2134,8 +2156,39 @@
         requestAnimationFrame(loop);
       }
 
+      function initTelegramWebApp() {
+        try {
+          const tg = window.Telegram && window.Telegram.WebApp;
+          if (!tg) return;
+          tg.ready();
+          tg.expand();
+          if (typeof tg.disableVerticalSwipes === "function") {
+            tg.disableVerticalSwipes();
+          }
+          if (typeof tg.setHeaderColor === "function") {
+            tg.setHeaderColor("#44bbf7");
+          }
+          if (typeof tg.setBackgroundColor === "function") {
+            tg.setBackgroundColor("#3b8726");
+          }
+          if (typeof tg.onEvent === "function") {
+            tg.onEvent("viewportChanged", () => {
+              resize();
+              setTimeout(resize, 120);
+            });
+          }
+        } catch (e) {}
+      }
+
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", resize);
+      }
+
       window.onload = function () {
+        initTelegramWebApp();
         resize();
+        setTimeout(resize, 180);
+        setTimeout(resize, 500);
         lastFrame = performance.now();
         requestAnimationFrame(loop);
       };
